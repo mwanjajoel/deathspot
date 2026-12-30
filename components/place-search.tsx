@@ -74,7 +74,7 @@ export function PlaceSearch({ placeholder = "Search places or danger spots", val
       const res = await fetch(`/api/search?q=${encodeURIComponent(term)}${withPlaces ? "" : "&places=0"}`, { signal: ctrl.signal })
       const data = (await res.json()) as SearchResults & { error?: string }
       if (id !== seq.current) return // a newer search has started
-      // Keep places from the previous full search while a quick spots-only refresh arrives.
+      // A late spots-only response must preserve places for this query.
       setResults((prev) => ({ spots: data.spots ?? [], places: withPlaces ? (data.places ?? []) : prev.places }))
       setNotice(data.error ?? null)
       setActive(0)
@@ -91,15 +91,15 @@ export function PlaceSearch({ placeholder = "Search places or danger spots", val
     cancel()
     const id = ++seq.current
     const term = text.trim()
-    if (term.length < 2) {
-      setResults({ spots: [], places: [] })
-      setOpen(false)
-      setLoadingPlaces(false)
-      return
-    }
+    // Never let Enter select a previous query's result during the debounce.
+    setResults({ spots: [], places: [] })
+    setNotice(null)
+    setOpen(false)
+    setLoadingPlaces(term.length >= 3)
+    if (term.length < 2) return
+
     timers.current.push(setTimeout(() => load(term, false, id), SPOTS_DELAY_MS))
     if (term.length >= 3) {
-      setLoadingPlaces(true)
       timers.current.push(setTimeout(() => load(term, true, id), PLACES_DELAY_MS))
     }
   }
